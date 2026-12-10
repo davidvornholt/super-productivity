@@ -333,6 +333,7 @@ describe('ScheduleEventComponent – isReferenceCalendar', () => {
         const gridContainer = document.createElement('div');
         gridContainer.classList.add('grid-container');
         spyOn(gridContainer, 'getBoundingClientRect').and.returnValue({
+          top: 0,
           height: 24 * 12 * 10,
         } as DOMRect);
         fixture.nativeElement.parentElement?.insertBefore(

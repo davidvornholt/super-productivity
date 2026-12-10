@@ -30,6 +30,7 @@ import { getTimeLeftForTask } from '../../../util/get-time-left-for-task';
 import { CalendarEventActionsService } from '../../calendar-integration/calendar-event-actions.service';
 import { DateService } from '../../../core/date/date.service';
 import { getPointerPosition } from '../../../util/get-pointer-position';
+import { ScheduleEdgeAutoScrollService } from './schedule-edge-auto-scroll.service';
 
 export interface PointerPosition {
   x: number;
@@ -58,6 +59,7 @@ export class ScheduleWeekDragService {
   private readonly _globalConfigService = inject(GlobalConfigService);
   private readonly _calendarEventActions = inject(CalendarEventActionsService);
   private readonly _dateService = inject(DateService);
+  private readonly _edgeAutoScroll = inject(ScheduleEdgeAutoScrollService);
 
   private readonly _isShiftMode = signal(false);
   readonly isShiftMode: Signal<boolean> = this._isShiftMode.asReadonly();
@@ -109,6 +111,7 @@ export class ScheduleWeekDragService {
 
   destroy(): void {
     this._isExternalDrag = false;
+    this._edgeAutoScroll.stop();
     this._clearShiftInfoTimeout();
     this._resetDragRelatedVars();
     this._gridContainerAccessor = null;
@@ -273,6 +276,7 @@ export class ScheduleWeekDragService {
       return;
     }
     this._isExternalDrag = false;
+    this._edgeAutoScroll.stop();
     this._clearPreview();
     this._isDragging.set(false);
     this._currentDragEvent.set(null);
@@ -280,6 +284,7 @@ export class ScheduleWeekDragService {
   }
 
   private _handlePointerMove(pointer: PointerPosition): void {
+    this._edgeAutoScroll.follow(pointer, this._refreshPreviewAfterScroll);
     const targetEl = this._updatePointerCaches(pointer);
     if (!targetEl) {
       return;
@@ -309,6 +314,7 @@ export class ScheduleWeekDragService {
   }
 
   handleDragReleased(ev: CdkDragRelease): void {
+    this._edgeAutoScroll.stop();
     const prevEl = this._prevDragOverEl;
     if (prevEl) {
       prevEl.classList.remove(DRAG_OVER_CLASS);
@@ -450,6 +456,11 @@ export class ScheduleWeekDragService {
 
     void this._calendarEventActions.moveToStartTime(calEv, scheduleTime).then(resetDrag);
   }
+
+  // The grid scrolls under the held block, at the edge or by the wheel.
+  private readonly _refreshPreviewAfterScroll = (): void => {
+    this.refreshPreviewForCurrentPointer();
+  };
 
   refreshPreviewForCurrentPointer(): void {
     if (!this._isDragging()) {
