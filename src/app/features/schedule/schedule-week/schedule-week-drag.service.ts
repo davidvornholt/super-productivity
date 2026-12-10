@@ -96,6 +96,10 @@ export class ScheduleWeekDragService {
   // The pointer is over the sticky header's tray or the content below it: the
   // grid goes on underneath, but what is on top is what the user sees.
   private _isGridCovered = false;
+  // The schedule is what shows at the pointer. The grid's box is not enough:
+  // the week can be wider than its scroll area, its hidden part lying under the
+  // panel beside it, and a panel can lie over it.
+  private _isScheduleUnderPointer = false;
   private _lastDropScheduleEvent: HTMLElement | null = null;
   private _lastPointerPosition: PointerPosition | null = null;
   private _lastCalculatedTimestamp: number | null = null;
@@ -557,6 +561,7 @@ export class ScheduleWeekDragService {
     this._dragCloneEl = null;
     this._dragOverTrayDay.set(null);
     this._isGridCovered = false;
+    this._isScheduleUnderPointer = false;
     this._grabOffsetRows = null;
   }
 
@@ -574,6 +579,11 @@ export class ScheduleWeekDragService {
     const rowHeight = gridContainer.getBoundingClientRect().height / (24 * FH);
     const blockTop = ev.source.element.nativeElement.getBoundingClientRect().top;
     return Math.round((pointer.y - blockTop) / rowHeight);
+  }
+
+  /** The last move was over something else than the schedule, as a panel. */
+  private _isPointerOffSchedule(): boolean {
+    return !!this._lastPointerPosition && !this._isScheduleUnderPointer;
   }
 
   // Prevent treating drag preview elements as valid drop targets,
@@ -605,6 +615,17 @@ export class ScheduleWeekDragService {
     const interactiveElements = elementsAtPoint.filter(
       (el): el is HTMLElement => el instanceof HTMLElement && !this._isPreviewElement(el),
     );
+    const topEl = interactiveElements[0];
+    const weekEl = this._gridContainer()?.parentElement;
+    this._isScheduleUnderPointer = !!topEl && !!weekEl?.contains(topEl);
+    if (!this._isScheduleUnderPointer) {
+      // Whatever lies under the pointer, hidden behind it, is no target.
+      this._dragOverTrayDay.set(null);
+      this._isGridCovered = false;
+      this._lastDropCol = null;
+      this._lastDropScheduleEvent = null;
+      return topEl ?? null;
+    }
 
     const trayDay =
       interactiveElements
@@ -759,6 +780,7 @@ export class ScheduleWeekDragService {
 
   private _isWithinGrid(pointer: PointerPosition, gridRect: DOMRect): boolean {
     return (
+      this._isScheduleUnderPointer &&
       pointer.y >= gridRect.top &&
       pointer.y <= gridRect.bottom &&
       pointer.x >= gridRect.left &&
@@ -831,8 +853,8 @@ export class ScheduleWeekDragService {
     columnTarget: HTMLElement | null;
     scheduleEventTarget: HTMLElement | null;
   } {
-    if (this._isGridCovered) {
-      // nothing below the sticky header is a target (see _updatePointerCaches)
+    if (this._isGridCovered || this._isPointerOffSchedule()) {
+      // nothing below the sticky header or a panel is a target (see _updatePointerCaches)
       return { columnTarget: null, scheduleEventTarget: null };
     }
     let columnTarget = this._lastDropCol;
@@ -903,6 +925,9 @@ export class ScheduleWeekDragService {
   }
 
   private _isOutsideGrid(dropPoint: PointerPosition): boolean {
+    if (this._isPointerOffSchedule()) {
+      return true;
+    }
     const gridContainer = this._gridContainer();
     if (!gridContainer) {
       return false;
