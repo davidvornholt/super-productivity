@@ -405,6 +405,8 @@ describe('ScheduleWeekDragService', () => {
   describe('moving a block on the grid', () => {
     const DAY = '2026-01-05';
     const DUE = new Date(2026, 0, 5, 10, 0).getTime();
+    // The schedule-week element around the grid.
+    let week: HTMLElement;
     let grid: HTMLElement;
     let col: HTMLElement;
     let block: HTMLElement;
@@ -414,10 +416,13 @@ describe('ScheduleWeekDragService', () => {
       // 288 rows of 1px, so y = 120 is 10:00
       grid = document.createElement('div');
       grid.style.cssText = `position: fixed; top: 0; left: 0; width: 200px; height: ${24 * FH}px`;
-      document.body.appendChild(grid);
       col = document.createElement('div');
       col.classList.add('col');
       col.setAttribute('data-day', DAY);
+      grid.appendChild(col);
+      week = document.createElement('div');
+      week.appendChild(grid);
+      document.body.appendChild(week);
       // the 30-minute block of a task due at 10:00
       block = document.createElement('div');
       block.style.cssText =
@@ -430,7 +435,7 @@ describe('ScheduleWeekDragService', () => {
 
     afterEach(() => {
       service.destroy();
-      grid.remove();
+      week.remove();
       block.remove();
     });
 
